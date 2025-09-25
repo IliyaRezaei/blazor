@@ -1,0 +1,32 @@
+﻿@inject ApplicationDbContext dbContext
+
+<PageTitle>Add Customer</PageTitle>
+
+<h3>AddCustomer</h3>
+
+
+
+@code {
+    [Parameter]
+    public EventCallback RefreshCustomers { get; set; }
+
+    private int PhoneNumberCount = 0;
+
+    private Customer newCustomer = new Customer();
+    
+
+    private bool ValidateForm()
+    {
+        return true;
+    }
+
+    private void IncrementPhoneNumber()
+    {
+        newCustomer.PhoneNumbers.Add(new PhoneNumber());
+    }
+
+    private void DecrementPhoneNumber()
+    {
+        newCustomer.PhoneNumbers.Remove(new PhoneNumber());
+    }
+}

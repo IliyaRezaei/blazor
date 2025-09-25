@@ -1,0 +1,252 @@
+﻿@page "/customers"
+@inject ApplicationDbContext dbContext;
+
+<PageTitle>Customers</PageTitle>
+
+<h2>@(formCustomer.Id == 0 ? "ساخت مشتری" : "ویرایش مشتری")</h2>
+
+<EditForm Model="formCustomer" OnValidSubmit="HandleFormSubmission" class="my-2 p-0">
+    <DataAnnotationsValidator></DataAnnotationsValidator>
+
+    <div class="input-group">
+        <InputText class="form-control" @bind-value="formCustomer.FirstName" placeholder="نام" />
+        <ValidationMessage For="@(() => formCustomer.FirstName)"></ValidationMessage>
+
+        <InputText class="form-control" @bind-value="formCustomer.LastName" placeholder="نام خانوادگی" />
+        <ValidationMessage For="@(() => formCustomer.LastName)"></ValidationMessage>
+
+        <InputText class="form-control" @bind-value="formCustomer.Address.AddressDescription" placeholder="آدرس" />
+        <ValidationMessage For="@(() => formCustomer.Address.AddressDescription)"></ValidationMessage>
+
+        <button class="btn btn-secondary" @onclick="() => AddCustomerPhoneNumber(formCustomer)">+</button>
+        @if(formCustomer.PhoneNumbers != null)
+        {
+            @foreach (var phoneNumber in formCustomer.PhoneNumbers)
+            {
+                <div>شماره تلفن با شناسه: @phoneNumber.Id <button @onclick="() => RemoveCustomerPhoneNumber(formCustomer, phoneNumber)">حذف شماره</button></div>
+            <li>
+                <InputText @bind-Value="phoneNumber.Name" placeholder="نام"></InputText>
+                <InputText @bind-Value="phoneNumber.Number" placeholder="شماره"></InputText>
+            </li>
+            }
+        }
+
+        <button class="btn btn-primary" type="submit">@((formCustomer.Id == 0) ? "اضافه کردن مشتری" : "تغییر دادن مشتری")</button>
+        @if (formCustomer.Id != 0)
+        {
+            <button class="btn btn-warning" type="reset" @onclick="RefreshForm">صرف نظر از ویرایش</button>
+        }
+    </div>
+</EditForm>
+
+
+@if (customers is not null)
+{
+    <h3 class="my-2">لیست مشتری ها</h3>
+    <table class="table table-striped p-2">
+        <thead class="thead-dark">
+            <tr>
+                <th scope="col">شناسه</th>
+                <th scope="col">نام</th>
+                <th scope="col">نام خانوادگی</th>
+                <th scope="col">استان</th>
+                <th scope="col">شهر</th>
+                <th scope="col">آدرس</th>
+                <th scope="col">گروه</th>
+                <th scope="col">شماره ها</th>
+                <th scope="col">حذف</th>
+                <th scope="col">ویرایش</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @foreach (var customer in customers)
+            {
+
+                <tr>
+                    <td>@customer.Id</td>
+                    <td>@customer.FirstName</td>
+                    <td>@customer.LastName</td>
+                    <td>@customer.Address.Province</td>
+                    <td>@customer.Address.City</td>
+                    <td>@customer.Address.AddressDescription</td>
+                    <td>@customer.Group</td>
+                    <td>
+                        <div class="dropdown">
+                            <button class="btn btn-secondary dropdown-toggle mx-1" type="button" id="dropdownPhoneNumbers_@customer.Id" data-bs-toggle="dropdown" aria-expanded="false">
+                                شماره ها
+                            </button>
+                            @if(customer.PhoneNumbers != null || customer.PhoneNumbers.Count > 0)
+                            {
+                                <ul class="dropdown-menu" aria-labelledby="dropdownPhoneNumbers_@customer.Id">
+
+                                </ul>
+                            }
+
+                        </div>
+                    </td>
+                    <td><button class="btn btn-danger" @onclick="() => DeleteCustomerAsync(customer)">🗑️</button></td>
+                    <td><button class="btn btn-info" @onclick="() => EditCustomer(customer)">📝</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else
+{
+    <p>مشتری وجود ندارد</p>
+}
+
+@code {
+    private Customer formCustomer = new();
+    private IEnumerable<Customer> customers;
+    private List<Group> groups;
+    private List<Province> provinces;
+    private List<City> cities;
+    //General Methods
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCustomers();
+        await LoadGroups();
+        await LoadProvinces();
+        await LoadCities();
+    }
+
+    private async Task HandleFormSubmission()
+    {
+        if (formCustomer.Id > 0)
+        {
+            Customer customer = await GetCustomerByIdAsync(formCustomer.Id);
+            if (customer != null)
+            {
+                await UpdateCustomerAsync(customer);
+            }
+        }
+        else
+        {
+            await CreateCustomerAsync();
+        }
+    }
+
+    private void RefreshForm()
+    {
+        formCustomer = new();
+    }
+
+    private async Task RefreshState()
+    {
+        RefreshForm();
+        await LoadCustomers();
+        StateHasChanged();
+    }
+
+    public async Task LoadCustomers()
+    {
+        this.customers = await GetCustomersAsync();
+    }
+
+    private async Task LoadGroups()
+    {
+        this.groups = await GetGroupsAsync();
+    }
+
+    private async Task LoadProvinces()
+    {
+        this.provinces = await GetProvincesAsync();
+    }
+    private async Task LoadCities()
+    {
+        this.cities = await GetCitiesAsync();
+    }
+    //Customer
+    private void EditCustomer(Customer customer)
+    {
+        formCustomer.Id = customer.Id;
+        formCustomer.FirstName = customer.FirstName;
+        formCustomer.LastName = customer.LastName;
+        formCustomer.Address = customer.Address;
+    }
+    //Customer Groups
+
+    //Customer Phone Number
+    private async Task AddCustomerPhoneNumber(Customer customer)
+    {
+        PhoneNumber phoneNumber = new PhoneNumber();
+        phoneNumber.Name = "";
+        phoneNumber.Number = "";    
+        phoneNumber.CustomerId = customer.Id;
+
+        await dbContext.PhoneNumbers.AddAsync(phoneNumber);
+        await dbContext.SaveChangesAsync();
+    }
+
+    private void RemoveCustomerPhoneNumber(Customer customer, PhoneNumber phoneNumber)
+    {
+        customer.PhoneNumbers.Remove(phoneNumber);
+    }
+
+    public async Task SavePhoneNumberChanges(Customer customer)
+    {
+        dbContext.Customers.Update(customer);
+        await dbContext.SaveChangesAsync();
+    }
+
+    //Customer CRUD
+    private async Task CreateCustomerAsync()
+    {
+        await dbContext.Customers.AddAsync(formCustomer);
+        await dbContext.SaveChangesAsync();
+
+        await RefreshState();
+    }
+
+    public async Task<List<Customer>> GetCustomersAsync()
+    {
+        return await dbContext.Customers.Include(c => c.Group).Include(c => c.PhoneNumbers).ToListAsync();
+    }
+
+    public async Task<Customer?> GetCustomerByIdAsync(int id)
+    {
+        return await dbContext.Customers.FindAsync(id);
+    }
+
+    public async Task UpdateCustomerAsync(Customer customer)
+    {
+        if(customer != null)
+        {
+            customer.FirstName = formCustomer.FirstName;
+            customer.LastName = formCustomer.LastName;
+            customer.Address = formCustomer.Address;
+            dbContext.Customers.Update(customer);
+            await dbContext.SaveChangesAsync();
+        }
+
+        await RefreshState();
+    }
+
+    public async Task DeleteCustomerAsync(Customer customer)
+    {
+        if (customer != null)
+        {
+            dbContext.Customers.Remove(customer);
+            await dbContext.SaveChangesAsync();
+        }
+
+        await RefreshState();
+    }
+
+    public async Task<List<Group>> GetGroupsAsync()
+    {
+        return await dbContext.Groups.Include(g => g.Customers).ToListAsync();
+    }
+
+    public async Task<List<Province>> GetProvincesAsync()
+    {
+        return await dbContext.Provinces.ToListAsync();
+    }
+
+    public async Task<List<City>> GetCitiesAsync()
+    {
+        return await dbContext.Cities.ToListAsync();
+    }
+}

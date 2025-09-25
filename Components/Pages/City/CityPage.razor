@@ -1,0 +1,139 @@
+﻿@inject ApplicationDbContext dbContext
+
+@page "/cities"
+
+<PageTitle>City Page</PageTitle>
+
+<h2>@(formCity.Id == 0 ? "ساخت شهر" : "ویرایش شهر")</h2>
+
+<EditForm Model="formCity" OnValidSubmit="HandleFormSubmission" class="my-2 p-0">
+    <ValidationSummary></ValidationSummary>
+    <DataAnnotationsValidator></DataAnnotationsValidator>
+    <div class="input-group">
+        <InputText class="form-control" @bind-Value=formCity.Name placeholder="نام" />
+        <InputSelect class="form-control" @bind-value=formCity.ProvinceId>
+            <option value="-1">استان را انتخاب کنید</option>
+            @if (provinces is not null && provinces.Count > 0)
+            {
+                @foreach (var province in provinces)
+                {
+                    <option value="@province.Id">@province.Name</option>
+                }
+            }
+        </InputSelect>
+        <button class="btn btn-primary" type="submit">@((formCity.Id == 0) ? "اضافه کردن شهر" : "تغییر دادن شهر")</button>
+        @if (formCity.Id != 0)
+        {
+            <button class="btn btn-warning" type="reset" @onclick="RefreshState">صرف نظر از ویرایش</button>
+        }
+    </div>
+</EditForm>
+
+@if (cities is not null && cities.Count > 0)
+{
+    <h2 class="my-2">لیست شهر ها</h2>
+    <table class="table table-striped">
+        <thead class="thead-dark">
+            <tr>
+                <th scope="col">شناسه</th>
+                <th scope="col">نام</th>
+                <th scope="col">استان</th>
+                <th scope="col">حذف</th>
+                <th scope="col">ویرایش</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @foreach (var city in cities)
+            {
+                <tr>
+                    <td>@city.Id</td>
+                    <td>@city.Name</td>
+                    <td>@city.Province.Name</td>
+                    <td><button class="btn btn-danger" @onclick="() => DeleteCityAsync(city)">🗑️</button></td>
+                    <td><button class="btn btn-info" @onclick="() => EditCity(city)">📝</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+}
+else
+{
+    <p>شهری وجود ندارد</p>
+}
+
+@code {
+    private City formCity = new();
+    private List<City> cities = new();
+    private List<Province> provinces = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshState();
+    }
+
+    private async Task LoadCities()
+    {
+        this.cities = await GetCitiesAsync();
+    }
+    private async Task LoadProvinces()
+    {
+        this.provinces = await GetProvincesAsync();
+    }
+    private async Task RefreshState()
+    {
+        formCity = new();
+        await LoadCities();
+        await LoadProvinces();
+        StateHasChanged();
+    }
+
+    private async Task HandleFormSubmission()
+    {
+        if(formCity.Id == 0)
+        {
+            await CreateCityAsync();
+        }else
+        {
+            await UpdateCityAsync();
+        }
+    }
+
+    private void EditCity(City city)
+    {
+        this.formCity.Id = city.Id;
+        this.formCity.Name = city.Name;
+        this.formCity.Province = city.Province;
+    }
+
+    private async Task<List<City>> GetCitiesAsync()
+    {
+        return await dbContext.Cities.Include(c => c.Province).ToListAsync();
+    }
+
+    private async Task CreateCityAsync()
+    {
+        await dbContext.Cities.AddAsync(formCity);
+        await dbContext.SaveChangesAsync();
+        await RefreshState();
+    }
+
+    private async Task UpdateCityAsync()
+    {
+        dbContext.Cities.Update(formCity);
+        await dbContext.SaveChangesAsync();
+        await RefreshState();
+    }
+    private async Task DeleteCityAsync(City city)
+    {
+        dbContext.Cities.Remove(city);
+        await dbContext.SaveChangesAsync();
+        await RefreshState();
+    }
+
+    private async Task<List<Province>> GetProvincesAsync()
+    {
+        return await dbContext.Provinces.ToListAsync();
+    }
+}

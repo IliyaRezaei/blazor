@@ -1,0 +1,135 @@
+﻿@inject ApplicationDbContext dbContext
+
+@page "/groups"
+
+<PageTitle>Groups</PageTitle>
+
+<h2>@(formGroup.Id == 0 ? "ساخت گروه" : "ویرایش گروه")</h2>
+
+<EditForm Model="formGroup" OnValidSubmit="HandleFormSubmission" class="my-2 p-0">
+    <DataAnnotationsValidator></DataAnnotationsValidator>
+    <div class="input-group">
+        <ValidationMessage For="(() => formGroup.Name)"></ValidationMessage>
+        <InputText class="form-control" @bind-Value=formGroup.Name placeholder="اسم" />
+        <button class="btn btn-primary" type="submit">@((formGroup.Id == 0) ? "اضافه کردن گروه" : "تغییر دادن گروه")</button>
+        @if (formGroup.Id != 0)
+        {
+            <button class="btn btn-warning" type="reset" @onclick="RefreshForm">صرف نظر از ویرایش</button>
+        }
+    </div>
+</EditForm>
+
+@if (groups is not null && groups.Count > 0)
+{
+    <h2 class="my-2">لیست گروه ها</h2>
+    <table class="table table-striped">
+        <thead class="thead-dark">
+            <tr>
+                <th scope="col">شناسه</th>
+                <th scope="col">اسم</th>
+                <th scope="col">حذف</th>
+                <th scope="col">ویرایش</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @foreach (var group in groups)
+            {
+                <tr>
+                    <td>@group.Id</td>
+                    <td>@group.Name</td>
+                    <td><button class="btn btn-danger" @onclick="() => DeleteGroupAsync(group)">🗑️</button></td>
+                    <td><button class="btn btn-info" @onclick="() => EditGroup(group)">📝</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+}
+else
+{
+    <p>گروهی وجود ندارد</p>
+}
+
+
+@code {
+    private Group formGroup = new();
+
+    private ICollection<Group> groups = new List<Group>();
+    // private IEnumerable<Group> groupsa { get; set; }
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadGroups();
+    }
+    public void RefreshForm()
+    {
+        formGroup = new();
+    }
+    public async Task RefreshState()
+    {
+        RefreshForm();
+        await LoadGroups();
+        StateHasChanged();
+    }
+    private async Task LoadGroups()
+    {
+        this.groups = await GetGroupsAsync();
+    }
+    private void EditGroup(Group group)
+    {
+        formGroup.Id = group.Id;
+        formGroup.Name = group.Name;
+    }
+    private async Task HandleFormSubmission()
+    {
+        if (formGroup.Id > 0)
+        {
+            Group group = await GetGroupByIdAsync(formGroup.Id);
+            if(group != null)
+            {
+                await UpdateGroupAsync(group);
+            }
+        }else
+        {
+            await CreateGroupAsync();
+        }
+    }
+    //Group CRUD
+
+    private async Task CreateGroupAsync()
+    {
+        await dbContext.Groups.AddAsync(formGroup);
+        await dbContext.SaveChangesAsync();
+
+        await RefreshState();
+    }
+
+    private async Task<Group?> GetGroupByIdAsync(int id)
+    {
+        return await dbContext.Groups.FindAsync(id);
+    }
+
+    private async Task<List<Group>> GetGroupsAsync()
+    {
+        return await dbContext.Groups.AsNoTracking().ToListAsync();
+    }
+
+    private async Task UpdateGroupAsync(Group group)
+    {
+        group.Name = formGroup.Name;
+        dbContext.Groups.Update(group);
+        await dbContext.SaveChangesAsync();
+
+        await RefreshState();
+    }
+
+    private async Task DeleteGroupAsync(Group group)
+    {
+        if (group != null)
+        {
+            dbContext.Groups.Remove(group);
+            await dbContext.SaveChangesAsync();
+        }
+        await RefreshState();
+    }
+}

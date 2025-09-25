@@ -1,0 +1,24 @@
+﻿@inject ApplicationDbContext dbContext
+
+<PageTitle>Add Group</PageTitle>
+
+<h3>AddGroup</h3>
+
+<div>
+    
+</div>
+
+@code {
+    [Parameter]
+    public EventCallback RefreshGroups { get; set; }
+
+    private Group newGroup = new Group();
+    private async Task CreateGroup()
+    {
+        await dbContext.Groups.AddAsync(newGroup);
+        await dbContext.SaveChangesAsync();
+
+        newGroup = new Group();
+        await RefreshGroups.InvokeAsync();
+    }
+}

@@ -1,0 +1,113 @@
+﻿@inject ApplicationDbContext dbContext
+
+@page "/provinces"
+
+<PageTitle>Province Page</PageTitle>
+
+<h2>@(formProvince.Id == 0 ? "ساخت استان" : "ویرایش استان")</h2>
+
+<EditForm Model="formProvince" OnValidSubmit="HandleFormSubmission" class="my-2 p-0">
+    <DataAnnotationsValidator></DataAnnotationsValidator>
+    <div class="input-group">
+        <ValidationMessage For="(() => formProvince.Name)"></ValidationMessage>
+        <InputText class="form-control" @bind-Value=formProvince.Name placeholder="نام" />
+        <button class="btn btn-primary" type="submit">@((formProvince.Id == 0) ? "اضافه کردن استان" : "تغییر دادن استان")</button>
+        @if (formProvince.Id != 0)
+        {
+            <button class="btn btn-warning" type="reset" @onclick="RefreshState">صرف نظر از ویرایش</button>
+        }
+    </div>
+</EditForm>
+
+@if (provinces != null && provinces.Count > 0)
+{
+    <h2 class="my-2">لیست استان ها</h2>
+    <table class="table table-striped">
+        <thead class="thead-dark">
+            <tr>
+                <th scope="col">شناسه</th>
+                <th scope="col">نام</th>
+                <th scope="col">حذف</th>
+                <th scope="col">ویرایش</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @foreach (var province in provinces)
+            {
+                <tr>
+                    <td>@province.Id</td>
+                    <td>@province.Name</td>
+                    <td><button class="btn btn-danger" @onclick="() => DeleteProvinceAsync(province)">🗑️</button></td>
+                    <td><button class="btn btn-info" @onclick="() => EditProvince(province)">📝</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+}
+else
+{
+    <p>استانی وجود ندارد</p>
+}
+
+@code {
+    private Province formProvince = new();
+    private List<Province> provinces = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshState();
+    }
+
+    private async Task HandleFormSubmission()
+    {
+        if(formProvince.Id == 0)
+        {
+            await CreateProvinceAsync();
+        }else
+        {
+            await UpdateProvinceAsync();
+        }
+    }
+
+    private async Task RefreshState()
+    {
+        formProvince = new();
+        await LoadProvinces();
+        StateHasChanged();
+    }
+
+    private void EditProvince(Province province)
+    {
+        formProvince.Id = province.Id;
+        formProvince.Name = province.Name;
+        formProvince.Cities = province.Cities;
+    }
+
+    private async Task LoadProvinces()
+    {
+        this.provinces = await dbContext.Provinces.ToListAsync();
+    }
+
+    private async Task CreateProvinceAsync()
+    {
+        await dbContext.Provinces.AddAsync(formProvince);
+        await dbContext.SaveChangesAsync();
+        await RefreshState();
+    }
+
+    private async Task UpdateProvinceAsync()
+    {
+        dbContext.Provinces.Update(formProvince);
+        await dbContext.SaveChangesAsync();
+        await RefreshState();
+    }
+
+    private async Task DeleteProvinceAsync(Province province)
+    {
+        dbContext.Provinces.Remove(province);
+        await dbContext.SaveChangesAsync();
+        await RefreshState();
+    }
+}
